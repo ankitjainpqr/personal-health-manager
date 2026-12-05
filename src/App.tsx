@@ -23,6 +23,8 @@ function App() {
     <Route path="/" element={<Landing />} />
     <Route path="/login" element={<AuthPage mode="login" />} />
     <Route path="/signup" element={<AuthPage mode="signup" />} />
+    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+    <Route path="/reset-password" element={<ResetPasswordPage />} />
     <Route path="/app/*" element={<ProtectedApp />} />
     <Route path="*" element={<Navigate to="/" replace />} />
   </Routes>
@@ -127,9 +129,105 @@ function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
           <label>Password<input type="password" autoComplete={isSignup ? 'new-password' : 'current-password'} minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" required /></label>
           {error && <div className="form-message error-message">{error}</div>}{notice && <div className="form-message success-message">{notice}</div>}
           <button className="button button-dark auth-submit" disabled={busy}>{busy ? 'Please wait…' : isSignup ? 'Create account' : 'Log in'} <ArrowRight size={16} /></button>
+          {!isSignup && <div className="forgot-password"><Link to="/forgot-password">Forgot password?</Link></div>}
           <div className="auth-secure"><LockKeyhole size={14} /> Your account and health logs are private.</div>
         </form> : <div className="setup-message"><div className="setup-icon"><LockKeyhole size={19} /></div><strong>Secure sign-in is being connected</strong><p>Personal data entry will open once the Supabase project is configured. Until then, you can explore the sample dashboard.</p><Link className="button button-dark auth-submit" to="/app?demo=1">Explore sample dashboard <ArrowRight size={16} /></Link></div>}
         <div className="auth-switch">{isSignup ? <>Already have an account? <Link to="/login">Log in</Link></> : <>New to Wellnest? <Link to="/signup">Create account</Link></>}</div>
+      </div></div>
+    <div className="auth-bottom"><span>© 2026 Wellnest</span><span><ShieldCheck size={14} /> Your data stays yours</span></div>
+  </main>
+}
+
+function ForgotPasswordPage() {
+  const [email, setEmail] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    setError(''); setNotice('')
+    if (!supabase) { setError('Password recovery is not connected yet. Please try again later.'); return }
+    setBusy(true)
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      })
+      if (resetError) throw resetError
+      setNotice('If an account exists for that email, a password reset link is on its way. Check your inbox and spam folder.')
+    } catch (e) { setError(e instanceof Error ? e.message : 'We could not send the reset email. Please try again.') }
+    finally { setBusy(false) }
+  }
+  return <main className="auth-page">
+    <div className="auth-top"><Brand /><Link to="/login" className="back-home"><ChevronLeft size={16} /> Back to login</Link></div>
+    <div className="auth-layout"><div className="auth-story"><div className="eyebrow"><span className="eyebrow-dot" /> A fresh start</div><h1>Let’s get you<br /><em>back in.</em></h1><p>Enter the email connected to your Wellnest account. We’ll send a secure link to choose a new password.</p><div className="auth-quote"><span>“</span><p>A small reset can make room for what comes next.</p><small>THE WELLNEST APPROACH</small></div><div className="auth-decoration"><span /><span /><span /><span /><span /></div></div>
+      <div className="auth-panel"><div className="auth-panel-heading"><span className="auth-mark"><LockKeyhole size={19} /></span><h2>Reset your password</h2><p>We’ll email you a link to create a new one.</p></div>
+        <form className="auth-form" onSubmit={submit}>
+          <label>Email address<input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required /></label>
+          {error && <div className="form-message error-message">{error}</div>}{notice && <div className="form-message success-message">{notice}</div>}
+          <button className="button button-dark auth-submit" disabled={busy}>{busy ? 'Sending…' : 'Send reset link'} <ArrowRight size={16} /></button>
+          <div className="auth-secure"><LockKeyhole size={14} /> The link can only be used to reset your account password.</div>
+        </form>
+        <div className="auth-switch">Remembered it? <Link to="/login">Log in</Link></div>
+      </div></div>
+    <div className="auth-bottom"><span>© 2026 Wellnest</span><span><ShieldCheck size={14} /> Your data stays yours</span></div>
+  </main>
+}
+
+function ResetPasswordPage() {
+  const navigate = useNavigate()
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [recoveryReady, setRecoveryReady] = useState(false)
+  const [checkingLink, setCheckingLink] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    if (!supabase) { setCheckingLink(false); setError('Password recovery is not connected yet.'); return }
+    let alive = true
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (alive && event === 'PASSWORD_RECOVERY' && session) {
+        setRecoveryReady(true)
+        setCheckingLink(false)
+        setError('')
+      }
+    })
+    supabase.auth.getSession().then(({ data, error: sessionError }) => {
+      if (!alive || recoveryReady) return
+      if (sessionError) setError('This reset link is invalid or expired. Request a new one.')
+      else if (data.session) setRecoveryReady(true)
+      else setError('This reset link is invalid or expired. Request a new one.')
+      setCheckingLink(false)
+    })
+    return () => { alive = false; subscription.unsubscribe() }
+  }, [recoveryReady])
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    setError(''); setNotice('')
+    if (!supabase || !recoveryReady) { setError('Open the password reset link from your email first.'); return }
+    if (password !== confirmPassword) { setError('The passwords do not match.'); return }
+    setBusy(true)
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ password })
+      if (updateError) throw updateError
+      setNotice('Your password has been updated. You can continue to your private dashboard.')
+    } catch (e) { setError(e instanceof Error ? e.message : 'We could not update your password. Request a fresh link and try again.') }
+    finally { setBusy(false) }
+  }
+
+  return <main className="auth-page">
+    <div className="auth-top"><Brand /><Link to="/login" className="back-home"><ChevronLeft size={16} /> Back to login</Link></div>
+    <div className="auth-layout"><div className="auth-story"><div className="eyebrow"><span className="eyebrow-dot" /> Your space, protected</div><h1>A password<br /><em>that’s yours.</em></h1><p>Choose a new password to get back to your private Wellnest space.</p><div className="auth-quote"><span>“</span><p>Taking care of your account is part of taking care of you.</p><small>THE WELLNEST APPROACH</small></div><div className="auth-decoration"><span /><span /><span /><span /><span /></div></div>
+      <div className="auth-panel"><div className="auth-panel-heading"><span className="auth-mark"><LockKeyhole size={19} /></span><h2>Choose a new password</h2><p>Use at least 8 characters.</p></div>
+        {checkingLink ? <div className="reset-link-status"><span className="spinner" /> Checking your secure link…</div> : recoveryReady ? <form className="auth-form" onSubmit={submit}>
+          <label>New password<input type="password" autoComplete="new-password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" required /></label>
+          <label>Confirm new password<input type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Enter it again" required /></label>
+          {error && <div className="form-message error-message">{error}</div>}{notice && <div className="form-message success-message">{notice}</div>}
+          {notice ? <button type="button" className="button button-dark auth-submit" onClick={() => navigate('/app')}>Continue to Wellnest <ArrowRight size={16} /></button> : <button className="button button-dark auth-submit" disabled={busy}>{busy ? 'Updating…' : 'Save new password'} <Check size={16} /></button>}
+        </form> : <div className="reset-link-status"><p>{error || 'This reset link is invalid or expired.'}</p><Link className="button button-dark auth-submit" to="/forgot-password">Request another link <ArrowRight size={16} /></Link></div>}
+        <div className="auth-switch">Back to <Link to="/login">log in</Link></div>
       </div></div>
     <div className="auth-bottom"><span>© 2026 Wellnest</span><span><ShieldCheck size={14} /> Your data stays yours</span></div>
   </main>
