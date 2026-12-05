@@ -1,7 +1,4 @@
-Warning: truncated output (original token count: 10528)
-Total output lines: 323
-
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, AudioLines, BadgeCheck, BarChart3,
@@ -94,7 +91,7 @@ function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const handleSubmit = async (event: React.FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     setError(''); setNotice('')
     if (!supabase) { setError('Account storage is not connected yet. You can explore the demo while Supabase is configured.'); return }
@@ -223,7 +220,28 @@ function AppArea({ demo, userId, userEmail }: { demo: boolean; userId?: string; 
           {view === 'daily-log' && <DailyLog initial={currentLog} demo={demo} onSave={saveLog} />}
           {view === 'goals' && <GoalsPage goals={goals} demo={demo} onSave={saveGoals} />}
           {view === 'progress' && <ProgressPage logs={logs} goals={goals} />}
-          {view === 'settings' && <S…528 tokens truncated…ccount.</span></div><span className="demo-banner-tag">DEMO</span></div>}
+          {view === 'settings' && <SettingsPage demo={demo} email={userEmail} onSignOut={signOut} />}
+        </>}
+        <footer className="app-footer"><span>Take what helps. Leave what doesn't.</span><span><LockKeyhole size={13} /> Your personal space</span></footer>
+      </div>
+    </main>
+    {toast && <div className="toast-message"><CheckCircle2 size={17} /> {toast}<button onClick={() => setToast('')} aria-label="Dismiss"><X size={15} /></button></div>}
+  </div>
+}
+
+function SideButton({ icon, label, active, onClick }: { icon: ReactNode; label: string; active: boolean; onClick: () => void }) {
+  return <button className={`side-button ${active ? 'active' : ''}`} onClick={onClick}>{icon}<span>{label}</span>{active && <span className="active-mark" />}</button>
+}
+
+function Dashboard({ logs, goals, demo, onNavigate }: { logs: HabitLog[]; goals: HealthGoals; demo: boolean; onNavigate: (view: View) => void }) {
+  const current = logs.find((log) => log.log_date === today()) ?? { log_date: today(), water_ml: 0, sleep_hours: 0, exercise_minutes: 0, exercise_type: '', note: '' }
+  const checkedIn = current.water_ml > 0 || current.sleep_hours > 0 || current.exercise_minutes > 0
+  const seven = logs.slice(-7)
+  const chartData = seven.map((log) => ({ day: new Date(`${log.log_date}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short' }), water: log.water_ml / 1000, sleep: log.sleep_hours, movement: log.exercise_minutes }))
+  const insight = localInsight(seven)
+  return <>
+    <div className="page-welcome"><div><div className="eyebrow"><span className="eyebrow-dot" /> {landingDay}</div><h1>Good day, {demo ? 'friend' : 'there'} <span className="wave-emoji">✦</span></h1><p>Every check-in is a way of showing up for yourself.</p></div><button className="button button-dark" onClick={() => onNavigate('daily-log')}><Plus size={17} /> Log today's habits</button></div>
+    {demo && <div className="demo-banner"><div className="demo-banner-icon"><Sparkles size={18} /></div><div><strong>You’re looking at a sample wellness space</strong><span>Explore the dashboard and check-in flow. Demo changes aren’t saved to an account.</span></div><span className="demo-banner-tag">DEMO</span></div>}
     <section className="overview-grid">
       <div className="panel today-panel"><div className="panel-heading"><div><span className="panel-kicker">TODAY AT A GLANCE</span><h2>Your daily rhythm</h2></div><button className="icon-button" onClick={() => onNavigate('daily-log')} aria-label="Edit today's check-in"><ArrowRight size={17} /></button></div><div className="daily-metrics">
         <MetricRing title="Water" value={current.water_ml} target={goals.water_ml} unit="ml" display={`${(current.water_ml / 1000).toFixed(1)} L`} icon={<Droplets size={16} />} tone="mint" />
@@ -237,12 +255,12 @@ function AppArea({ demo, userId, userEmail }: { demo: boolean; userId?: string; 
   </>
 }
 
-function MetricRing({ title, value, target, unit, display, icon, tone }: { title: string; value: number; target: number; unit: string; display: string; icon: React.ReactNode; tone: string }) {
+function MetricRing({ title, value, target, unit, display, icon, tone }: { title: string; value: number; target: number; unit: string; display: string; icon: ReactNode; tone: string }) {
   const percent = Math.max(0, Math.min(100, target > 0 ? (Number(value) / target) * 100 : 0))
-  return <div className="metric-ring"><div className={`ring-visual ${tone}`} style={{ '--progress': `${percent * 3.6}deg` } as React.CSSProperties}><div className="ring-center"><span className={`ring-icon ${tone}`}>{icon}</span><b>{Math.round(percent)}<small>%</small></b></div></div><strong>{title}</strong><span className="metric-number">{display}</span><small className="metric-target">of {target.toLocaleString()} {unit}</small></div>
+  return <div className="metric-ring"><div className={`ring-visual ${tone}`} style={{ '--progress': `${percent * 3.6}deg` } as CSSProperties}><div className="ring-center"><span className={`ring-icon ${tone}`}>{icon}</span><b>{Math.round(percent)}<small>%</small></b></div></div><strong>{title}</strong><span className="metric-number">{display}</span><small className="metric-target">of {target.toLocaleString()} {unit}</small></div>
 }
 
-function GoalRow({ label, value, sub, icon, tone }: { label: string; value: string; sub: string; icon: React.ReactNode; tone: string }) {
+function GoalRow({ label, value, sub, icon, tone }: { label: string; value: string; sub: string; icon: ReactNode; tone: string }) {
   return <div className="goal-row"><span className={`goal-icon ${tone}`}>{icon}</span><span className="goal-label">{label}<small>{sub}</small></span><strong>{value}</strong></div>
 }
 
@@ -254,7 +272,7 @@ function DailyLog({ initial, demo, onSave }: { initial: HabitLog; demo: boolean;
   const [saving, setSaving] = useState(false)
   const set = (field: keyof HabitLog, value: string | number) => setForm((previous) => ({ ...previous, [field]: value }))
   const listen = () => { setVoiceError(''); setListening(true); startVoiceCapture((text) => { setTranscript(text); setForm((previous) => parseHabitTranscript(text, previous)); setListening(false) }, (message) => { setVoiceError(message); setListening(false) }) }
-  const submit = async (event: React.FormEvent) => { event.preventDefault(); setSaving(true); await onSave(form); setSaving(false) }
+  const submit = async (event: FormEvent) => { event.preventDefault(); setSaving(true); await onSave(form); setSaving(false) }
   return <div className="form-page"><div className="page-title-row"><div><div className="eyebrow"><span className="eyebrow-dot" /> A MOMENT FOR YOURSELF</div><h1>Daily check-in</h1><p>A quick note on how today is going. You can always change it later.</p></div><span className="today-chip"><CalendarDays size={15} /> {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}</span></div>
     <div className="form-layout"><form className="panel checkin-form" onSubmit={submit}>
       <div className="voice-card"><div className="voice-card-top"><div className="voice-icon"><AudioLines size={18} /></div><div><strong>Want to say it instead?</strong><span>Speak naturally, then review what we picked up.</span></div></div><button type="button" className={`voice-button ${listening ? 'listening' : ''}`} onClick={listen}><Mic size={16} /> {listening ? 'Listening…' : 'Use voice'}</button><span className="voice-privacy"><LockKeyhole size={12} /> Your voice is used to fill this form. Nothing is sent to OpenAI.</span>{transcript && <div className="transcript-preview"><span>HEARD</span><p>“{transcript}”</p><button type="button" onClick={() => setTranscript('')} aria-label="Clear transcript"><X size={14} /></button></div>}{voiceError && <p className="inline-error">{voiceError}</p>}</div>
@@ -274,7 +292,7 @@ function GoalsPage({ goals, demo, onSave }: { goals: HealthGoals; demo: boolean;
   const [saving, setSaving] = useState(false)
   useEffect(() => setForm(goals), [goals])
   const update = (key: keyof HealthGoals, value: number) => setForm((old) => ({ ...old, [key]: value }))
-  const submit = async (e: React.FormEvent) => { e.preventDefault(); setSaving(true); await onSave(form); setSaving(false) }
+  const submit = async (e: FormEvent) => { e.preventDefault(); setSaving(true); await onSave(form); setSaving(false) }
   return <div className="form-page"><div className="page-title-row"><div><div className="eyebrow"><span className="eyebrow-dot" /> YOUR NORTH STAR</div><h1>Goals that feel like you</h1><p>Choose a few gentle intentions. They’re here to guide you, never grade you.</p></div><span className="today-chip"><Target size={15} /> Personal goals</span></div><form className="panel goals-form" onSubmit={submit}><div className="goals-intro"><div className="goals-spark"><Target size={21} /></div><div><h2>Set your daily intentions</h2><p>Start with a number that feels realistic for your routine.</p></div></div>
     <GoalSlider label="Water" subtitle="Daily water intake" value={form.water_ml} min={500} max={4000} step={250} unit="ml" icon={<Droplets size={18} />} color="mint" onChange={(v) => update('water_ml', v)} />
     <GoalSlider label="Sleep" subtitle="Hours of sleep each night" value={form.sleep_hours} min={4} max={12} step={0.5} unit="hrs" icon={<Moon size={18} />} color="lavender" onChange={(v) => update('sleep_hours', v)} />
@@ -282,7 +300,7 @@ function GoalsPage({ goals, demo, onSave }: { goals: HealthGoals; demo: boolean;
     <div className="goals-bottom"><span><Heart size={14} /> You can change your intentions at any time.</span><button className="button button-dark" disabled={saving || demo}>{demo ? 'Sample goals' : saving ? 'Saving…' : 'Save my goals'} {!demo && <Check size={16} />}</button></div>{demo && <div className="demo-save-note"><Sparkles size={15} /> Changes are disabled in this sample workspace.</div>}</form></div>
 }
 
-function GoalSlider({ label, subtitle, value, min, max, step, unit, icon, color, onChange }: { label: string; subtitle: string; value: number; min: number; max: number; step: number; unit: string; icon: React.ReactNode; color: string; onChange: (value: number) => void }) {
+function GoalSlider({ label, subtitle, value, min, max, step, unit, icon, color, onChange }: { label: string; subtitle: string; value: number; min: number; max: number; step: number; unit: string; icon: ReactNode; color: string; onChange: (value: number) => void }) {
   return <div className="goal-slider"><div className="goal-slider-header"><div className="goal-slider-name"><span className={`field-icon field-${color}`}>{icon}</span><span><strong>{label}</strong><small>{subtitle}</small></span></div><div className="goal-value">{value}<small> {unit}</small></div></div><input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} /><div className="range-labels"><span>{min} {unit}</span><span>{max} {unit}</span></div></div>
 }
 
@@ -294,7 +312,7 @@ function ProgressPage({ logs, goals }: { logs: HabitLog[]; goals: HealthGoals })
   return <div className="form-page"><div className="page-title-row"><div><div className="eyebrow"><span className="eyebrow-dot" /> PATTERNS OVER PERFECTION</div><h1>Your progress, at a glance</h1><p>A simple look at the habits you’ve been building over the last week.</p></div><span className="today-chip"><CalendarDays size={15} /> Last 7 days</span></div><div className="progress-stat-grid"><ProgressStat label="Average water" value={`${(avgWater / 1000).toFixed(1)} L`} note={`Goal: ${(goals.water_ml / 1000).toFixed(1)} L`} icon={<Droplets size={18} />} tone="mint" percent={Math.min(100, avgWater / goals.water_ml * 100)} /><ProgressStat label="Average sleep" value={`${avgSleep.toFixed(1)} hrs`} note={`Goal: ${goals.sleep_hours} hrs`} icon={<Moon size={18} />} tone="lavender" percent={Math.min(100, avgSleep / goals.sleep_hours * 100)} /><ProgressStat label="Movement days" value={`${data.filter((log) => log.exercise_minutes > 0).length} days`} note={`${Math.round(avgMove)} min avg/day`} icon={<Footprints size={18} />} tone="peach" percent={Math.min(100, data.filter((log) => log.exercise_minutes > 0).length / 7 * 100)} /></div><div className="panel progress-chart-panel"><div className="panel-heading"><div><span className="panel-kicker">A WEEK IN MOTION</span><h2>Movement minutes</h2></div><span className="chart-legend"><i /> Daily total</span></div><div className="progress-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={data.map((log) => ({ ...log, day: new Date(`${log.log_date}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' }) }))} margin={{ top: 12, right: 14, left: -12, bottom: 0 }}><defs><linearGradient id="progressFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#d28666" stopOpacity={0.24} /><stop offset="95%" stopColor="#d28666" stopOpacity={0.02} /></linearGradient></defs><CartesianGrid stroke="#edf0e9" vertical={false} /><XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: '#939b91', fontSize: 11 }} dy={10} /><YAxis axisLine={false} tickLine={false} tick={{ fill: '#a0a79d', fontSize: 11 }} /><Tooltip contentStyle={{ borderRadius: 12, border: '1px solid #e8ebe3', fontSize: 12 }} formatter={(v: number) => [`${v} min`, 'Movement']} /><Area type="monotone" dataKey="exercise_minutes" stroke="#c87f61" strokeWidth={2.5} fill="url(#progressFill)" /></AreaChart></ResponsiveContainer></div></div><div className="panel reflection-card"><div className="insight-icon"><Sparkles size={18} /></div><div><span className="panel-kicker">LOCAL SAMPLE REFLECTION</span><h2>A few things to notice</h2><p>{summary}</p><small>Generated locally from this week’s log. No OpenAI request was made.</small></div></div></div>
 }
 
-function ProgressStat({ label, value, note, icon, tone, percent }: { label: string; value: string; note: string; icon: React.ReactNode; tone: string; percent: number }) {
+function ProgressStat({ label, value, note, icon, tone, percent }: { label: string; value: string; note: string; icon: ReactNode; tone: string; percent: number }) {
   return <div className="panel progress-stat"><div className={`goal-icon ${tone}`}>{icon}</div><span>{label}</span><strong>{value}</strong><small>{note}</small><div className="progress-track"><i style={{ width: `${percent}%` }} /></div></div>
 }
 
