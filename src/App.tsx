@@ -98,7 +98,14 @@ function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
     setBusy(true)
     try {
       if (isSignup) {
-        const { data, error: authError } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName } } })
+        const { data, error: authError } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { full_name: fullName },
+            emailRedirectTo: `${window.location.origin}/app`,
+          },
+        })
         if (authError) throw authError
         if (data.session) navigate('/app')
         else setNotice('Check your email for a confirmation link, then come back to log in.')
